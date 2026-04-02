@@ -26,6 +26,13 @@ def run_create(cfg: Config) -> None:
     if not project_name:
         return
 
+    project_description = questionary.text(
+        "Project description:",
+        default=f"{project_name} project",
+    ).ask()
+    if not project_description:
+        return
+
     default_dir = str(Path.cwd() / project_name)
     target_str = questionary.text("Target directory:", default=default_dir).ask()
     if not target_str:
@@ -85,8 +92,18 @@ def run_create(cfg: Config) -> None:
     # Run init.py if it exists in the target
     init_script = target_dir / "init.py"
     if init_script.is_file():
+        print_success("Running init.py")
         result = subprocess.run(
-            ["python", str(init_script)],
+            [
+                "python",
+                str(init_script),
+                "--name",
+                project_name,
+                "--description",
+                project_description,
+                "--stack",
+                target_stack,
+            ],
             cwd=target_dir,
             capture_output=True,
             text=True,
@@ -97,6 +114,15 @@ def run_create(cfg: Config) -> None:
             print_warn(f"init.py exited with code {result.returncode}")
             if result.stderr.strip():
                 console.print(f"    [dim]{result.stderr.strip()}[/dim]")
+
+        stamp_metadata(
+            target_dir,
+            skeleton_commit=skeleton_commit,
+            skeleton_version=skeleton_version,
+            project_name=project_name,
+            skeleton_repo=DEFAULT_SKELETON_REPO,
+            target_stack=target_stack,
+        )
 
     # Save agent preference
     if agent_choice not in ("Custom", "None (setup only)"):
