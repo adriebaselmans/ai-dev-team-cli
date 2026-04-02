@@ -1,13 +1,33 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+
+
+DEFAULT_SKELETON_REPO = "https://github.com/adriebaselmans/ai-dev-team-core.git"
 
 
 SKIP_PATTERNS = {".git"}
+
+
+@contextmanager
+def cloned_latest_skeleton(repo_url: str = DEFAULT_SKELETON_REPO) -> Iterator[Path]:
+    with tempfile.TemporaryDirectory(prefix="adt-skeleton-") as temp_dir:
+        clone_dir = Path(temp_dir) / "ai-dev-team-core"
+        result = subprocess.run(
+            ["git", "clone", "--depth", "1", repo_url, str(clone_dir)],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            stderr = result.stderr.strip() or result.stdout.strip() or "git clone failed"
+            raise RuntimeError(f"Could not fetch latest skeleton from {repo_url}: {stderr}")
+        yield clone_dir
 
 
 def get_skeleton_commit(skeleton_dir: Path) -> str:
@@ -51,6 +71,7 @@ def stamp_metadata(
     skeleton_commit: str,
     skeleton_version: str,
     project_name: str,
+    skeleton_repo: str = DEFAULT_SKELETON_REPO,
     target_stack: str = "",
 ) -> Path:
     metadata_path = target_dir / "framework" / "init-metadata.json"
@@ -62,6 +83,7 @@ def stamp_metadata(
 
     data.update({
         "name": project_name,
+        "skeleton_repo": skeleton_repo,
         "skeleton_commit": skeleton_commit,
         "skeleton_version": skeleton_version,
         "target_stack": target_stack,

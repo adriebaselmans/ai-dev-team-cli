@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
@@ -18,16 +18,8 @@ AGENT_PRESETS: dict[str, list[str]] = {
 
 @dataclass
 class Config:
-    skeleton_path: str = ""
     default_agent: str = "Codex"
     custom_agent_command: str = ""
-
-    def skeleton_dir(self) -> Path:
-        return Path(self.skeleton_path)
-
-    def is_valid(self) -> bool:
-        d = self.skeleton_dir()
-        return d.is_dir() and (d / "AGENTS.md").is_file() and (d / "framework").is_dir()
 
     def agent_command(self, choice: str | None = None) -> list[str]:
         agent = choice or self.default_agent
@@ -42,7 +34,6 @@ def load_config() -> Config:
     with CONFIG_FILE.open("r", encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     return Config(
-        skeleton_path=str(data.get("skeleton_path", "")),
         default_agent=str(data.get("default_agent", "Codex")),
         custom_agent_command=str(data.get("custom_agent_command", "")),
     )
@@ -51,7 +42,6 @@ def load_config() -> Config:
 def save_config(cfg: Config) -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     data = {
-        "skeleton_path": cfg.skeleton_path,
         "default_agent": cfg.default_agent,
         "custom_agent_command": cfg.custom_agent_command,
     }

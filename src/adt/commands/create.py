@@ -7,7 +7,14 @@ import questionary
 
 from adt.agents import launch_agent
 from adt.config import AGENT_PRESETS, Config, save_config
-from adt.skeleton import copy_skeleton, get_skeleton_commit, get_skeleton_version, stamp_metadata
+from adt.skeleton import (
+    DEFAULT_SKELETON_REPO,
+    cloned_latest_skeleton,
+    copy_skeleton,
+    get_skeleton_commit,
+    get_skeleton_version,
+    stamp_metadata,
+)
 from adt.ui import console, print_error, print_success, print_warn
 
 
@@ -51,11 +58,17 @@ def run_create(cfg: Config) -> None:
         subprocess.run(["git", "init"], cwd=target_dir, capture_output=True)
         print_success(f"Initialized git repo at {target_dir}")
 
-    # Copy skeleton
-    skeleton_dir = cfg.skeleton_dir()
-    skeleton_commit = get_skeleton_commit(skeleton_dir)
-    skeleton_version = get_skeleton_version(skeleton_dir)
-    count = copy_skeleton(skeleton_dir, target_dir)
+    # Fetch and copy latest skeleton
+    print_success(f"Fetching latest skeleton from {DEFAULT_SKELETON_REPO}")
+    try:
+        with cloned_latest_skeleton() as skeleton_dir:
+            skeleton_commit = get_skeleton_commit(skeleton_dir)
+            skeleton_version = get_skeleton_version(skeleton_dir)
+            count = copy_skeleton(skeleton_dir, target_dir)
+    except RuntimeError as exc:
+        print_error(str(exc))
+        return
+
     print_success(f"Copied skeleton ({count} items from {skeleton_version} @ {skeleton_commit})")
 
     # Stamp metadata
@@ -64,6 +77,7 @@ def run_create(cfg: Config) -> None:
         skeleton_commit=skeleton_commit,
         skeleton_version=skeleton_version,
         project_name=project_name,
+        skeleton_repo=DEFAULT_SKELETON_REPO,
         target_stack=target_stack,
     )
     print_success("Wrote init-metadata.json")
