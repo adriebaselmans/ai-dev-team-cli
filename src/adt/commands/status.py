@@ -29,45 +29,102 @@ def _resolve(state: dict[str, Any], dotpath: str) -> Any:
     return current
 
 
-def _phase_status(state: dict[str, Any], current_step: str) -> list[dict[str, str]]:
-    phases: list[dict[str, str]] = []
-    for key, name, check_path in PHASE_MAP:
-        val = _resolve(state, check_path)
-        section = state.get(key)
-        if section is None:
-            phases.append({"name": name, "status": "pending", "detail": ""})
-        elif val is True or val == "implemented" or val == "ready":
-            detail = ""
-            if key == "development":
-                rev = (section or {}).get("revision", "")
-                if rev:
-                    detail = f"revision {rev}"
-            phases.append({"name": name, "status": "done", "detail": detail})
-        else:
-            detail = ""
-            if key == "development":
-                rev = (section or {}).get("revision", "")
-                detail = f"revision {rev}" if rev else ""
-            phases.append({"name": name, "status": "active", "detail": detail})
-    return phases
+def _load_state(project_dir: Path) -> dict[str, Any]:
+    state_file = project_dir / "framework" / "runtime" / "state.json"
+    if not state_file.is_file():
+        return {}
+    return json.loads(state_file.read_text(encoding="utf-8"))
+
+
+def _artifact_is_written(project_dir: Path, name: str) -> bool:
+    path = project_dir / "doc_templates" / name / "current.yaml"
+    if not path.is_file():
+        return False
+    payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if name == "requirements":
+        return bool(
+            payload.get("title")
+            or payload.get("user_need")
+            or payload.get("goal")
+            or payload.get("in_scope")
+            or payload.get("functional_requirements")
+            or payload.get("acceptance_criteria")
+            or payload.get("definition_of_ready") not in {"", "Not ready."}
+        )
+    if name == "design":
+        return any(bool(payload.get(key)) for key in payload)
+    if name == "review":
+        return payload.get("decision") not in {"", "Not reviewed."}
+    if name == "dod":
+        return payload.get("decision") not in {"", "Not evaluated."}
+    return bool(payload)
 
 
 def _count_memory_records(project_dir: Path) -> int:
     records_dir = project_dir / "framework" / "memory" / "records"
     if not records_dir.is_dir():
         return 0
-    return sum(1 for f in records_dir.iterdir() if f.is_file())
+    return sum(1 for file in records_dir.iterdir() if file.is_file())
 
 
 def _count_artifacts(project_dir: Path) -> tuple[int, int]:
-    total = 0
-    written = 0
-    for name in ("requirements", "design", "review", "dod"):
-        total += 1
-        p = project_dir / "doc_templates" / name / "current.yaml"
-        if p.is_file() and p.stat().st_size > 10:
-            written += 1
-    return written, total
+    names = ("requirements", "design", "review", "dod")
+    written = sum(1 for name in names if _artifact_is_written(project_dir, name))
+    return written, len(names)
+
+
+def _phase_status(state: dict[str, Any]) -> list[dict[str, str]]:
+    phases: list[dict[str, str]] = []
+    for key, name, check_path in PHASE_MAP:
+        section = state.get(key)
+        value = _resolve(state, check_path)
+        if section is None:
+            phases.append({"name": name, "status": "pending", "detail": ""})
+            continue
+
+        if value is True or value in {"implemented", "ready"}:
+            detail = ""
+            if key == "development":
+                revision = (section or {}).get("revision")
+                if revision:
+                    detail = f"revision {revision}"
+            phases.append({"name": name, "status": "done", "detail": detail})
+            continue
+
+        detail = ""
+        if isinstance(section, dict):
+            detail = str(section.get("status") or section.get("decision") or "")
+        phases.append({"name": name, "status": "active", "detail": detail})
+    return phases
+
+
+def inspect_status(project_dir: Path) -> dict[str, Any]:
+    metadata = read_metadata(project_dir) or {}
+    state = _load_state(project_dir)
+    meta = state.get("meta", {}) if isinstance(state, dict) else {}
+    artifacts_written, artifact_total = _count_artifacts(project_dir)
+
+    if not state:
+        current_step = "-"
+        workflow_status = "not-started"
+    else:
+        current_step = str(meta.get("current_step") or "-")
+        completed = bool(meta.get("completed", False))
+        terminated = bool(meta.get("terminated", False))
+        workflow_status = "completed" if completed else "terminated" if terminated else "in-progress"
+
+    return {
+        "project_name": metadata.get("name", project_dir.name),
+        "skeleton_version": metadata.get("skeleton_version", "?"),
+        "skeleton_commit": metadata.get("skeleton_commit", "?"),
+        "target_stack": metadata.get("target_stack", "-") or "-",
+        "current_step": current_step,
+        "workflow_status": workflow_status,
+        "artifacts_written": artifacts_written,
+        "artifact_total": artifact_total,
+        "memory_records": _count_memory_records(project_dir),
+        "phases": _phase_status(state) if state else [],
+    }
 
 
 def run_status(project_dir: Path) -> None:
@@ -75,34 +132,19 @@ def run_status(project_dir: Path) -> None:
         print_error(f"Not an ADT project: {project_dir}")
         return
 
-    metadata = read_metadata(project_dir) or {}
-    state_file = project_dir / "framework" / "runtime" / "state.json"
-
-    state: dict[str, Any] = {}
-    if state_file.is_file():
-        state = json.loads(state_file.read_text(encoding="utf-8"))
-
-    meta = state.get("meta", {})
-    current_step = str(meta.get("current_step") or "–")
-    completed = meta.get("completed", False)
-    terminated = meta.get("terminated", False)
-
-    art_written, art_total = _count_artifacts(project_dir)
-    mem_count = _count_memory_records(project_dir)
-
+    summary = inspect_status(project_dir)
     print_project_panel(
-        metadata.get("name", project_dir.name),
+        summary["project_name"],
         [
-            ("Skeleton", f"{metadata.get('skeleton_version', '?')} ({metadata.get('skeleton_commit', '?')})"),
-            ("Stack", metadata.get("target_stack", "–") or "–"),
-            ("Current step", current_step),
-            ("Status", "completed" if completed else "terminated" if terminated else "in-progress"),
-            ("Artifacts", f"{art_written}/{art_total} written"),
-            ("Memory records", str(mem_count)),
+            ("Skeleton", f"{summary['skeleton_version']} ({summary['skeleton_commit']})"),
+            ("Stack", str(summary["target_stack"])),
+            ("Current step", str(summary["current_step"])),
+            ("Status", str(summary["workflow_status"])),
+            ("Artifacts", f"{summary['artifacts_written']}/{summary['artifact_total']} written"),
+            ("Memory records", str(summary["memory_records"])),
         ],
     )
 
-    if state:
+    if summary["phases"]:
         console.print()
-        phases = _phase_status(state, current_step)
-        print_phase_table(phases)
+        print_phase_table(summary["phases"])

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 import questionary
 
-from adt.agents import launch_agent
-from adt.config import AGENT_PRESETS, Config, save_config
+from adt.config import Config
 from adt.skeleton import (
     DEFAULT_SKELETON_REPO,
     cloned_latest_skeleton,
@@ -15,13 +15,85 @@ from adt.skeleton import (
     get_skeleton_version,
     stamp_metadata,
 )
-from adt.ui import console, print_error, print_success, print_warn
+from adt.ui import console, print_error, print_info, print_success, print_warn
 
 
-AGENT_CHOICES = list(AGENT_PRESETS.keys()) + ["Custom", "None (setup only)"]
+def bootstrap_project(
+    target_dir: Path,
+    *,
+    project_name: str,
+    project_description: str,
+    target_stack: str = "",
+    skeleton_repo: str = DEFAULT_SKELETON_REPO,
+    init_git: bool = True,
+    run_init: bool = True,
+) -> dict[str, object]:
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    git_initialized = False
+    if init_git and not (target_dir / ".git").exists():
+        result = subprocess.run(["git", "init"], cwd=target_dir, capture_output=True, text=True)
+        git_initialized = result.returncode == 0
+
+    with cloned_latest_skeleton(skeleton_repo) as skeleton_dir:
+        skeleton_commit = get_skeleton_commit(skeleton_dir)
+        skeleton_version = get_skeleton_version(skeleton_dir)
+        copied = copy_skeleton(skeleton_dir, target_dir)
+
+    metadata_path = stamp_metadata(
+        target_dir,
+        skeleton_commit=skeleton_commit,
+        skeleton_version=skeleton_version,
+        project_name=project_name,
+        skeleton_repo=skeleton_repo,
+        target_stack=target_stack,
+    )
+
+    init_ran = False
+    init_returncode: int | None = None
+    init_script = target_dir / "init.py"
+    if run_init and init_script.is_file():
+        init_ran = True
+        init_result = subprocess.run(
+            [
+                sys.executable,
+                str(init_script),
+                "--name",
+                project_name,
+                "--description",
+                project_description,
+                "--stack",
+                target_stack,
+            ],
+            cwd=target_dir,
+            capture_output=True,
+            text=True,
+        )
+        init_returncode = init_result.returncode
+        stamp_metadata(
+            target_dir,
+            skeleton_commit=skeleton_commit,
+            skeleton_version=skeleton_version,
+            project_name=project_name,
+            skeleton_repo=skeleton_repo,
+            target_stack=target_stack,
+        )
+
+    return {
+        "target_dir": str(target_dir),
+        "project_name": project_name,
+        "copied_items": copied,
+        "skeleton_repo": skeleton_repo,
+        "skeleton_commit": skeleton_commit,
+        "skeleton_version": skeleton_version,
+        "metadata_path": str(metadata_path),
+        "git_initialized": git_initialized,
+        "init_ran": init_ran,
+        "init_returncode": init_returncode,
+    }
 
 
-def run_create(cfg: Config) -> None:
+def run_create(_: Config) -> None:
     project_name = questionary.text("Project name:").ask()
     if not project_name:
         return
@@ -37,104 +109,38 @@ def run_create(cfg: Config) -> None:
     target_str = questionary.text("Target directory:", default=default_dir).ask()
     if not target_str:
         return
-    target_dir = Path(target_str).resolve()
 
     target_stack = questionary.text("Target stack (optional, e.g. React + TypeScript):").ask() or ""
+    init_git = bool(questionary.confirm("Initialize git repo?", default=True).ask())
+    run_init = bool(questionary.confirm("Run init.py after bootstrap?", default=True).ask())
 
-    agent_choice = questionary.select(
-        "AI agent to launch:",
-        choices=AGENT_CHOICES,
-        default=cfg.default_agent if cfg.default_agent in AGENT_CHOICES else "Codex",
-    ).ask()
-    if agent_choice is None:
-        return
-
-    custom_command = ""
-    if agent_choice == "Custom":
-        custom_command = questionary.text("Custom launch command:").ask() or ""
-        if not custom_command:
-            print_error("No custom command provided.")
-            return
-
-    # Create target directory
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    # Git init
-    init_git = questionary.confirm("Initialize git repo?", default=True).ask()
-    if init_git:
-        subprocess.run(["git", "init"], cwd=target_dir, capture_output=True)
-        print_success(f"Initialized git repo at {target_dir}")
-
-    # Fetch and copy latest skeleton
-    print_success(f"Fetching latest skeleton from {DEFAULT_SKELETON_REPO}")
     try:
-        with cloned_latest_skeleton() as skeleton_dir:
-            skeleton_commit = get_skeleton_commit(skeleton_dir)
-            skeleton_version = get_skeleton_version(skeleton_dir)
-            count = copy_skeleton(skeleton_dir, target_dir)
+        result = bootstrap_project(
+            Path(target_str).resolve(),
+            project_name=project_name,
+            project_description=project_description,
+            target_stack=target_stack,
+            init_git=init_git,
+            run_init=run_init,
+        )
     except RuntimeError as exc:
         print_error(str(exc))
         return
 
-    print_success(f"Copied skeleton ({count} items from {skeleton_version} @ {skeleton_commit})")
-
-    # Stamp metadata
-    stamp_metadata(
-        target_dir,
-        skeleton_commit=skeleton_commit,
-        skeleton_version=skeleton_version,
-        project_name=project_name,
-        skeleton_repo=DEFAULT_SKELETON_REPO,
-        target_stack=target_stack,
+    if result["git_initialized"]:
+        print_success(f"Initialized git repo at {result['target_dir']}")
+    print_success(
+        "Copied skeleton "
+        f"({result['copied_items']} items from {result['skeleton_version']} @ {result['skeleton_commit']})"
     )
-    print_success("Wrote init-metadata.json")
+    print_success(f"Wrote metadata to {result['metadata_path']}")
 
-    # Run init.py if it exists in the target
-    init_script = target_dir / "init.py"
-    if init_script.is_file():
-        print_success("Running init.py")
-        result = subprocess.run(
-            [
-                "python",
-                str(init_script),
-                "--name",
-                project_name,
-                "--description",
-                project_description,
-                "--stack",
-                target_stack,
-            ],
-            cwd=target_dir,
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode == 0:
+    if result["init_ran"]:
+        if result["init_returncode"] == 0:
             print_success("Ran init.py")
         else:
-            print_warn(f"init.py exited with code {result.returncode}")
-            if result.stderr.strip():
-                console.print(f"    [dim]{result.stderr.strip()}[/dim]")
+            print_warn(f"init.py exited with code {result['init_returncode']}")
 
-        stamp_metadata(
-            target_dir,
-            skeleton_commit=skeleton_commit,
-            skeleton_version=skeleton_version,
-            project_name=project_name,
-            skeleton_repo=DEFAULT_SKELETON_REPO,
-            target_stack=target_stack,
-        )
-
-    # Save agent preference
-    if agent_choice not in ("Custom", "None (setup only)"):
-        cfg.default_agent = agent_choice
-        save_config(cfg)
-
-    # Launch agent
     console.print()
-    actual_agent = agent_choice.replace(" (setup only)", "")
-    if actual_agent == "None":
-        print_success(f"Project ready at {target_dir}")
-    else:
-        print_success(f"Launching {actual_agent}...")
-        console.print()
-        launch_agent(actual_agent, target_dir, custom_command)
+    print_success(f"Project ready at {result['target_dir']}")
+    print_info("Open the project in your Codex or VS Code Copilot workspace.")

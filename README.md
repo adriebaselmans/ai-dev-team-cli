@@ -1,23 +1,25 @@
 # ai-dev-team-cli
 
-Terminal frontend for the AI Dev Team skeleton.
+Repository lifecycle CLI for projects built from `ai-dev-team-core`.
 
 ## What It Does
 
-This CLI helps you:
+This CLI is useful even when you already work inside Codex or VS Code Copilot. It focuses on managing skeleton-based repositories rather than acting like a launcher shell.
 
-- create a new project repository
-- fetch the latest `ai-dev-team-core` skeleton from GitHub and copy it into that repository
-- launch an AI agent such as Codex, Claude Code, or VS Code in that project
-- inspect project status without using tokens
+The CLI helps you:
 
-The CLI is intended to bootstrap projects from the latest upstream skeleton on GitHub.
+- bootstrap a new project from the latest `ai-dev-team-core` skeleton
+- sync an existing ADT project to the latest upstream skeleton
+- inspect workflow state, artifacts, and stored metadata
+- run structural health checks against an ADT repository
+
+Launcher preferences are still available as a convenience, but they are no longer the center of the product.
 
 ## Prerequisites
 
 - Python 3.12+
 - Git
-- Optional: installed AI tools such as `codex`, `claude`, or `code`
+- Optional: installed tools such as `codex`, `claude`, or `code`
 
 ## Start Locally From This Repo
 
@@ -49,6 +51,24 @@ If the `adt` command is not on `PATH`, use:
 python -m adt
 ```
 
+## Commands
+
+Interactive mode:
+
+```powershell
+adt
+```
+
+Subcommands:
+
+```powershell
+adt bootstrap C:\work\my-project --name "My Project" --stack "React + TypeScript"
+adt sync-core C:\work\my-project
+adt status C:\work\my-project
+adt doctor C:\work\my-project
+adt configure --default-agent "VS Code"
+```
+
 ## First Run
 
 On first start, the CLI creates a small preferences file at:
@@ -57,29 +77,18 @@ On first start, the CLI creates a small preferences file at:
 %USERPROFILE%\.adt\config.yaml
 ```
 
-This file stores only CLI preferences such as your default AI launcher. It does not store or require a local skeleton clone.
-
-## Main Menu
-
-The CLI currently supports:
-
-- Create new project
-- Open existing project
-- Show project status
-- Configure
+This file stores only local CLI preferences. It does not store tokens and does not require a local skeleton clone.
 
 ## Intended Workflow
 
-1. Start the CLI.
-2. Choose `Create new project` or `Open existing project`.
-3. Point the CLI at a target repository.
-4. Let it fetch the latest dev team skeleton from GitHub and copy it into the repository.
-5. Launch your selected AI tool in that repository.
-6. The AI picks up `AGENTS.md` from the repo and works with the skeleton.
+1. Run `adt bootstrap` for a new repository, or `adt sync-core` for an existing ADT project.
+2. Let the CLI fetch the latest upstream skeleton from GitHub and stamp project metadata.
+3. Open the target repo in your active Codex or VS Code Copilot workspace.
+4. Use `adt status` and `adt doctor` to inspect workflow health and project structure over time.
 
 ## Notes
 
 - The CLI is currently optimized for Windows.
-- `Show project status` reads state and artifact files from disk only.
-- The repo-local launcher is designed to avoid global setup friction while iterating on the CLI itself.
-- Each created project records the upstream skeleton repo URL and exact commit in `framework/init-metadata.json`.
+- `status` reads state and artifact files from disk only.
+- `doctor` checks required ADT contract files and metadata provenance.
+- Each bootstrapped or synced project records the upstream skeleton repo URL and exact commit in `framework/init-metadata.json`.
