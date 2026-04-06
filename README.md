@@ -8,8 +8,8 @@ This CLI is useful even when you already work inside Codex or VS Code Copilot. I
 
 The CLI helps you:
 
-- bootstrap a new project from the latest `ai-dev-team-core` skeleton
-- sync an existing ADT project to the latest upstream skeleton
+- bootstrap a new project from the latest `ai-dev-team-core` slim runtime footprint
+- sync an existing ADT project to the latest upstream slim runtime footprint
 - inspect workflow state, artifacts, and stored metadata
 - run structural health checks against an ADT repository
 
@@ -89,6 +89,8 @@ This file stores only local CLI preferences. It does not store tokens and does n
 ## Notes
 
 - The CLI is currently optimized for Windows.
+- Bootstrapped repos receive a manifest-defined app-facing layout with framework internals isolated under `.ai-team/`.
+- Sync removes the legacy top-level ADT framework directories (`framework/`, `flows/`, `agents/`, `team_orchestrator/`, `state/`) when present.
 - `status` reads state and artifact files from disk only.
 - `doctor` checks required ADT contract files and metadata provenance.
-- Each bootstrapped or synced project records the upstream skeleton repo URL and exact commit in `framework/init-metadata.json`.
+- Each bootstrapped or synced project records the upstream skeleton repo URL and exact commit in `.ai-team/framework/init-metadata.json`.

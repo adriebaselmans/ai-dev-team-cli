@@ -88,7 +88,7 @@ def build_parser() -> argparse.ArgumentParser:
     bootstrap.add_argument("--stack", default="", help="Target stack metadata.")
     bootstrap.add_argument("--skeleton-repo", default=None, help="Override the skeleton repository URL.")
     bootstrap.add_argument("--no-git", action="store_true", help="Do not initialize git when the target has no .git directory.")
-    bootstrap.add_argument("--no-init", action="store_true", help="Do not run init.py after copying the skeleton.")
+    bootstrap.add_argument("--no-init", action="store_true", help="No-op compatibility flag retained after the slim runtime migration.")
 
     sync = sub.add_parser("sync-core", help="Refresh an existing ADT project from the latest core skeleton.")
     sync.add_argument("path", nargs="?", default=".", help="Existing ADT project directory.")
@@ -124,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
             target_stack=args.stack,
             skeleton_repo=args.skeleton_repo or DEFAULT_SKELETON_REPO,
             init_git=not args.no_git,
-            run_init=not args.no_init,
+            run_init=False,
         )
         print_success(
             f"Bootstrapped {target_dir} from {result['skeleton_version']} @ {result['skeleton_commit']}"

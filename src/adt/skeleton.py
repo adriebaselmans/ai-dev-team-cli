@@ -8,11 +8,21 @@ import tempfile
 from pathlib import Path
 from typing import Any, Iterator
 
+import yaml
+
 
 DEFAULT_SKELETON_REPO = "https://github.com/adriebaselmans/ai-dev-team-core.git"
 
 
 SKIP_PATTERNS = {".git"}
+BOOTSTRAP_MANIFEST = Path(".ai-team/framework/runtime/bootstrap-manifest.yaml")
+LEGACY_FRAMEWORK_PATHS = [
+    Path("framework"),
+    Path("flows"),
+    Path("agents"),
+    Path("team_orchestrator"),
+    Path("state"),
+]
 
 
 @contextmanager
@@ -51,18 +61,59 @@ def get_skeleton_version(skeleton_dir: Path) -> str:
     return "unknown"
 
 
+def load_bootstrap_manifest(skeleton_dir: Path) -> dict[str, Any]:
+    manifest_path = skeleton_dir / BOOTSTRAP_MANIFEST
+    if not manifest_path.is_file():
+        raise RuntimeError(f"Skeleton is missing bootstrap manifest: {BOOTSTRAP_MANIFEST}")
+    manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8")) or {}
+    if not isinstance(manifest, dict):
+        raise RuntimeError(f"Bootstrap manifest {BOOTSTRAP_MANIFEST} must contain a mapping.")
+    include_paths = manifest.get("include_paths", [])
+    if not isinstance(include_paths, list) or not include_paths:
+        raise RuntimeError(f"Bootstrap manifest {BOOTSTRAP_MANIFEST} must define include_paths.")
+    return manifest
+
+
+def bootstrap_include_paths(skeleton_dir: Path) -> list[Path]:
+    manifest = load_bootstrap_manifest(skeleton_dir)
+    include_paths: list[Path] = []
+    for raw_path in manifest["include_paths"]:
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise RuntimeError(f"Bootstrap manifest {BOOTSTRAP_MANIFEST} contains an invalid include path.")
+        include_path = Path(raw_path.rstrip("/\\"))
+        source = skeleton_dir / include_path
+        if not source.exists():
+            raise RuntimeError(f"Bootstrap include path does not exist in the skeleton: {include_path}")
+        include_paths.append(include_path)
+    return include_paths
+
+
 def copy_skeleton(skeleton_dir: Path, target_dir: Path) -> int:
     copied = 0
-    for item in skeleton_dir.iterdir():
-        if item.name in SKIP_PATTERNS:
-            continue
-        dest = target_dir / item.name
+    for relative_path in bootstrap_include_paths(skeleton_dir):
+        item = skeleton_dir / relative_path
+        dest = target_dir / relative_path
         if item.is_dir():
             shutil.copytree(item, dest, dirs_exist_ok=True)
         else:
+            dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(item, dest)
         copied += 1
     return copied
+
+
+def cleanup_legacy_framework_layout(target_dir: Path) -> list[str]:
+    removed: list[str] = []
+    for relative_path in LEGACY_FRAMEWORK_PATHS:
+        path = target_dir / relative_path
+        if not path.exists():
+            continue
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+        removed.append(str(relative_path))
+    return removed
 
 
 def stamp_metadata(
@@ -74,7 +125,7 @@ def stamp_metadata(
     skeleton_repo: str = DEFAULT_SKELETON_REPO,
     target_stack: str = "",
 ) -> Path:
-    metadata_path = target_dir / "framework" / "init-metadata.json"
+    metadata_path = target_dir / ".ai-team" / "framework" / "init-metadata.json"
     metadata_path.parent.mkdir(parents=True, exist_ok=True)
 
     data: dict[str, Any] = {}
@@ -94,11 +145,11 @@ def stamp_metadata(
 
 
 def read_metadata(project_dir: Path) -> dict[str, Any] | None:
-    metadata_path = project_dir / "framework" / "init-metadata.json"
+    metadata_path = project_dir / ".ai-team" / "framework" / "init-metadata.json"
     if not metadata_path.is_file():
         return None
     return json.loads(metadata_path.read_text(encoding="utf-8"))
 
 
 def is_adt_project(project_dir: Path) -> bool:
-    return (project_dir / "AGENTS.md").is_file() and (project_dir / "framework").is_dir()
+    return (project_dir / "AGENTS.md").is_file() and (project_dir / ".ai-team").is_dir()

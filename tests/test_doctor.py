@@ -16,19 +16,21 @@ def test_inspect_doctor_flags_missing_project_markers(tmp_path: Path) -> None:
 
 def test_inspect_doctor_reports_bootstrapped_project(tmp_path: Path) -> None:
     (tmp_path / "AGENTS.md").write_text("entry", encoding="utf-8")
-    (tmp_path / "framework" / "AGENTS.md").parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "framework" / "AGENTS.md").write_text("contract", encoding="utf-8")
-    (tmp_path / "flows").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "flows" / "software_delivery.yaml").write_text("name: flow", encoding="utf-8")
-    (tmp_path / "framework" / "runtime").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "framework" / "runtime" / "team.yaml").write_text("version: 1", encoding="utf-8")
-    (tmp_path / "framework" / "runtime" / "state.json").write_text(
+    (tmp_path / ".github" / "agents").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".github" / "skills").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".ai-team" / "framework" / "AGENTS.md").parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".ai-team" / "framework" / "AGENTS.md").write_text("contract", encoding="utf-8")
+    (tmp_path / ".ai-team" / "flows").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".ai-team" / "flows" / "software_delivery.yaml").write_text("name: flow", encoding="utf-8")
+    (tmp_path / ".ai-team" / "framework" / "runtime").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".ai-team" / "framework" / "runtime" / "team.yaml").write_text("version: 1", encoding="utf-8")
+    (tmp_path / ".ai-team" / "framework" / "runtime" / "state.json").write_text(
         json.dumps({"meta": {"current_step": None, "completed": False, "terminated": False}}),
         encoding="utf-8",
     )
-    (tmp_path / "framework" / "config").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "framework" / "config" / "runtimes.yaml").write_text("version: 1", encoding="utf-8")
-    (tmp_path / "framework" / "init-metadata.json").write_text(
+    (tmp_path / ".ai-team" / "framework" / "config").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".ai-team" / "framework" / "config" / "runtimes.yaml").write_text("version: 1", encoding="utf-8")
+    (tmp_path / ".ai-team" / "framework" / "init-metadata.json").write_text(
         json.dumps(
             {
                 "name": "Example Product",

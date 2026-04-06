@@ -15,8 +15,8 @@ def _write_yaml(path: Path, payload: dict) -> None:
 
 def _write_project(root: Path) -> None:
     (root / "AGENTS.md").write_text("entry", encoding="utf-8")
-    (root / "framework").mkdir(parents=True, exist_ok=True)
-    (root / "framework" / "init-metadata.json").write_text(
+    (root / ".ai-team" / "framework").mkdir(parents=True, exist_ok=True)
+    (root / ".ai-team" / "framework" / "init-metadata.json").write_text(
         json.dumps(
             {
                 "name": "Example Product",
@@ -28,8 +28,8 @@ def _write_project(root: Path) -> None:
         ),
         encoding="utf-8",
     )
-    (root / "framework" / "runtime").mkdir(parents=True, exist_ok=True)
-    (root / "framework" / "runtime" / "state.json").write_text(
+    (root / ".ai-team" / "framework" / "runtime").mkdir(parents=True, exist_ok=True)
+    (root / ".ai-team" / "framework" / "runtime" / "state.json").write_text(
         json.dumps(
             {
                 "requirements": {"ready": True},

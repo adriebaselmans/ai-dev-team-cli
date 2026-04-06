@@ -30,7 +30,7 @@ def _resolve(state: dict[str, Any], dotpath: str) -> Any:
 
 
 def _load_state(project_dir: Path) -> dict[str, Any]:
-    state_file = project_dir / "framework" / "runtime" / "state.json"
+    state_file = project_dir / ".ai-team" / "framework" / "runtime" / "state.json"
     if not state_file.is_file():
         return {}
     return json.loads(state_file.read_text(encoding="utf-8"))
@@ -61,7 +61,7 @@ def _artifact_is_written(project_dir: Path, name: str) -> bool:
 
 
 def _count_memory_records(project_dir: Path) -> int:
-    records_dir = project_dir / "framework" / "memory" / "records"
+    records_dir = project_dir / ".ai-team" / "framework" / "memory" / "records"
     if not records_dir.is_dir():
         return 0
     return sum(1 for file in records_dir.iterdir() if file.is_file())

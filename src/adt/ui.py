@@ -8,7 +8,7 @@ from rich.text import Text
 console = Console()
 
 APP_TITLE = "AI Dev Team"
-APP_VERSION = "0.2"
+APP_VERSION = "0.2.0"
 
 
 def print_header() -> None:

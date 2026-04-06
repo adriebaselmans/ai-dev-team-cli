@@ -26,6 +26,7 @@ def sync_project(target_dir: Path, *, skeleton_repo: str = DEFAULT_SKELETON_REPO
         skeleton_repo=skeleton_repo,
         init_git=False,
         run_init=False,
+        cleanup_legacy=True,
     )
 
 

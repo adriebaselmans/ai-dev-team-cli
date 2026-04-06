@@ -10,11 +10,13 @@ from adt.ui import console, print_check_table, print_error, print_project_panel
 
 REQUIRED_PATHS = [
     "AGENTS.md",
-    "framework/AGENTS.md",
-    "flows/software_delivery.yaml",
-    "framework/runtime/team.yaml",
-    "framework/config/runtimes.yaml",
-    "framework/runtime/state.json",
+    ".ai-team/framework/AGENTS.md",
+    ".ai-team/flows/software_delivery.yaml",
+    ".ai-team/framework/runtime/team.yaml",
+    ".ai-team/framework/config/runtimes.yaml",
+    ".ai-team/framework/runtime/state.json",
+    ".github/agents",
+    ".github/skills",
 ]
 
 
@@ -24,7 +26,7 @@ def inspect_doctor(project_dir: Path) -> dict[str, Any]:
     if is_adt_project(project_dir):
         checks.append({"name": "ADT project markers", "status": "ok", "detail": "Root markers detected."})
     else:
-        checks.append({"name": "ADT project markers", "status": "fail", "detail": "Missing AGENTS.md or framework/."})
+        checks.append({"name": "ADT project markers", "status": "fail", "detail": "Missing AGENTS.md or .ai-team/."})
 
     for rel_path in REQUIRED_PATHS:
         path = project_dir / rel_path
@@ -40,7 +42,7 @@ def inspect_doctor(project_dir: Path) -> dict[str, Any]:
     if metadata is None:
         checks.append(
             {
-                "name": "framework/init-metadata.json",
+                "name": ".ai-team/framework/init-metadata.json",
                 "status": "warn",
                 "detail": "missing; skeleton provenance is unavailable",
             }
@@ -53,7 +55,7 @@ def inspect_doctor(project_dir: Path) -> dict[str, Any]:
         ]
         checks.append(
             {
-                "name": "framework/init-metadata.json",
+                "name": ".ai-team/framework/init-metadata.json",
                 "status": "ok" if not missing_fields else "warn",
                 "detail": "complete" if not missing_fields else "missing: " + ", ".join(missing_fields),
             }
