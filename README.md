@@ -1,85 +1,98 @@
 # ai-dev-team-cli
 
-Terminal frontend for the AI Dev Team skeleton.
+Terminal frontend for the [`ai-dev-team-core`](https://github.com/adriebaselmans/ai-dev-team-core) skeleton.
 
 ## What It Does
 
-This CLI helps you:
-
-- create a new project repository
-- fetch the latest `ai-dev-team-core` skeleton from GitHub and copy it into that repository
-- launch an AI agent such as Codex, Claude Code, or VS Code in that project
-- inspect project status without using tokens
-
-The CLI is intended to bootstrap projects from the latest upstream skeleton on GitHub.
+- Create a new project from the latest skeleton on GitHub
+- Pin to a specific branch or tag (e.g. `release/3.1`)
+- Update the skeleton in an existing project (with diff preview)
+- Launch your AI agent (Claude Code, Copilot CLI, VS Code, or a custom command)
+- Inspect project status without spending tokens
 
 ## Prerequisites
 
 - Python 3.12+
 - Git
-- Optional: installed AI tools such as `codex`, `claude`, or `code`
+- Optional: an installed AI agent (`claude`, `copilot`, or `code`)
 
-## Start Locally From This Repo
+## Run From This Repo
 
-On Windows, run:
-
+Windows:
 ```bat
 start.bat
 ```
 
-This launches the CLI directly from the repository without requiring a global install.
+macOS / Linux:
+```bash
+./start.sh
+```
 
-## Alternative: Install The CLI
-
-If you want a reusable command, install it in editable mode:
+## Install Globally
 
 ```powershell
 pip install -e .
-```
-
-Then run:
-
-```powershell
 adt
 ```
 
-If the `adt` command is not on `PATH`, use:
-
+If `adt` isn't on `PATH`:
 ```powershell
 python -m adt
 ```
 
-## First Run
+## Interactive Menu
 
-On first start, the CLI creates a small preferences file at:
-
-```text
-%USERPROFILE%\.adt\config.yaml
-```
-
-This file stores only CLI preferences such as your default AI launcher. It does not store or require a local skeleton clone.
-
-## Main Menu
-
-The CLI currently supports:
+The default invocation (`adt` with no arguments) opens a menu:
 
 - Create new project
 - Open existing project
+- Update skeleton
 - Show project status
 - Configure
+- Exit
 
-## Intended Workflow
+## Non-Interactive Commands
 
-1. Start the CLI.
-2. Choose `Create new project` or `Open existing project`.
-3. Point the CLI at a target repository.
-4. Let it fetch the latest dev team skeleton from GitHub and copy it into the repository.
-5. Launch your selected AI tool in that repository.
-6. The AI picks up `AGENTS.md` from the repo and works with the skeleton.
+```powershell
+# Create a project pinned to a release branch, no agent launched
+adt create --name demo --target .\demo --stack "Python 3.12" --ref release/3.1
 
-## Notes
+# Refresh the skeleton in an existing project (preview unless --yes)
+adt update --project .\demo --ref release/3.1
+adt update --project .\demo --yes
 
-- The CLI is currently optimized for Windows.
-- `Show project status` reads state and artifact files from disk only.
-- The repo-local launcher is designed to avoid global setup friction while iterating on the CLI itself.
-- Each created project records the upstream skeleton repo URL and exact commit in `framework/init-metadata.json`.
+# Print status (read-only, no tokens)
+adt status --project .\demo
+```
+
+## Configuration
+
+Preferences are stored at:
+```text
+%USERPROFILE%\.adt\config.yaml   (Windows)
+~/.adt/config.yaml               (macOS / Linux)
+```
+
+Stored fields:
+- `default_agent` — `Claude Code`, `Copilot CLI`, `VS Code`, or `Custom`
+- `custom_agent_command` — used when `default_agent` is `Custom` (parsed with `shlex`)
+- `default_skeleton_ref` — branch/tag the menu pre-fills
+
+## How It Works
+
+On every create/update the CLI:
+
+1. Performs a shallow `git clone` of the skeleton repo (optionally `--branch <ref>`)
+2. Copies all files except `.git/`, `__pycache__/`, and `.tmp-pytest-workspace/`
+3. Stamps `.ai-team/framework/init-metadata.json` with the exact upstream commit, version, and ref
+4. Runs the project's own `init.py` if present
+5. (Create only) Optionally launches the chosen AI agent
+
+The skeleton tree under `.ai-team/` and `phase_artifacts/` is the same layout the core repo ships.
+
+## Tests
+
+```powershell
+pip install -e ".[dev]"
+pytest -q
+```

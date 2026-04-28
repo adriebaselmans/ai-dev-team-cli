@@ -8,10 +8,10 @@ from adt.agents import launch_agent
 from adt.config import AGENT_PRESETS, Config
 from adt.commands.status import run_status
 from adt.skeleton import is_adt_project, read_metadata
-from adt.ui import console, print_error, print_success
+from adt.ui import console, print_error, print_info
 
 
-RESUME_CHOICES = list(AGENT_PRESETS.keys()) + ["Custom", "Open in VS Code", "Show status only"]
+RESUME_CHOICES = list(AGENT_PRESETS.keys()) + ["Custom", "Show status only"]
 
 
 def run_open(cfg: Config) -> None:
@@ -28,25 +28,19 @@ def run_open(cfg: Config) -> None:
     metadata = read_metadata(project_dir) or {}
     version = metadata.get("skeleton_version", "?")
     commit = metadata.get("skeleton_commit", "?")
-    print_success(f"Detected skeleton {version} ({commit})")
+    print_info(f"Detected skeleton {version} ({commit})")
     console.print()
 
     run_status(project_dir)
     console.print()
 
+    default_agent = cfg.default_agent if cfg.default_agent in RESUME_CHOICES else RESUME_CHOICES[0]
     action = questionary.select(
         "What would you like to do?",
         choices=RESUME_CHOICES,
-        default=cfg.default_agent if cfg.default_agent in RESUME_CHOICES else "Codex",
+        default=default_agent,
     ).ask()
-    if action is None:
-        return
-
-    if action == "Show status only":
-        return
-
-    if action == "Open in VS Code":
-        launch_agent("VS Code", project_dir)
+    if action is None or action == "Show status only":
         return
 
     custom_command = ""
@@ -56,6 +50,6 @@ def run_open(cfg: Config) -> None:
             print_error("No custom command provided.")
             return
 
-    print_success(f"Launching {action}...")
+    print_info(f"Launching {action}...")
     console.print()
     launch_agent(action, project_dir, custom_command)
